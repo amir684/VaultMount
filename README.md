@@ -28,6 +28,7 @@
 פרמטרים אופציונליים בשורת הפקודה:
 ```
 VaultMount.exe --vault "D:\MyVault" --letter V --auto --password-env VAULT_PW
+VaultMount.exe --create-vault "D:\NewVault" --password-env VAULT_PW     (יוצר כספת ויוצא, קוד יציאה 0 = הצלחה)
 ```
 
 ההגדרות נשמרות ב-`config.json` ליד ה-exe אם הקובץ קיים ושם ניתן לכתוב (מצב פורטבל, זה המצב שבו התיקייה נבנית), אחרת ב-`%APPDATA%\VaultMount\config.json`.

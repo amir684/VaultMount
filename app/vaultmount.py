@@ -14,6 +14,8 @@ import threading
 import time
 import tkinter as tk
 from ctypes import wintypes
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # so `import vaultformat` works however we are launched
 from tkinter import filedialog, messagebox, ttk
 
 APP_NAME = "VaultMount"
@@ -913,10 +915,12 @@ class App:
 
 
 def parse_args(argv):
-    """--vault PATH  --letter X  --auto  --password-env NAME  (all optional)"""
+    """--vault PATH  --letter X  --auto  --password-env NAME  --create-vault PATH  (all optional)"""
     args, it = {}, iter(argv)
     for a in it:
-        if a == "--vault":
+        if a == "--create-vault":
+            args["create_vault"] = next(it, "")
+        elif a == "--vault":
             args["vault"] = next(it, "")
         elif a == "--letter":
             args["letter"] = next(it, "")[:1].upper()
@@ -930,6 +934,20 @@ def parse_args(argv):
 def main():
     if len(sys.argv) >= 3 and sys.argv[1] == "--ctrlc":
         sys.exit(send_ctrl_c(sys.argv[2]))
+    args = parse_args(sys.argv[1:])
+    if args.get("create_vault"):
+        # scriptable: VaultMount.exe --create-vault X:\NewVault --password-env VAR  (exit code 0 = created)
+        import vaultformat
+        pw = os.environ.get(args.get("password_env") or "", "")
+        try:
+            vaultformat.create_vault(resolve_vault_path(args["create_vault"]), pw)
+            sys.exit(0)
+        except Exception as e:
+            try:
+                ctypes.windll.user32.MessageBoxW(None, str(e), APP_NAME, 0x10)
+            except Exception:
+                pass
+            sys.exit(1)
     global _JOB
     _JOB = make_kill_on_close_job()
     # children inherit the "Ctrl+C disabled" flag; make sure it is off so Lock can work
@@ -938,7 +956,7 @@ def main():
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
     except Exception:
         pass
-    App(parse_args(sys.argv[1:])).run()
+    App(args).run()
 
 
 if __name__ == "__main__":
