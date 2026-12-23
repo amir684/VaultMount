@@ -19,6 +19,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # so `import va
 from tkinter import filedialog, messagebox, ttk
 
 APP_NAME = "VaultMount"
+APP_VERSION = "1.0.0"
+APP_AUTHOR = "Amir Yahud"
 MOUNTERS = {
     # drive letter via the WinFsp driver (fast, no limits; WinFsp must be installed once, needs admin)
     "winfsp": "org.cryptomator.frontend.fuse.mount.WinFspMountProvider",
@@ -472,6 +474,7 @@ class App:
         f = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(f, text="  Unlock  ")
         self._build_new_vault_tab(pad)
+        self._build_about_tab()
 
         ttk.Label(f, text="Vault folder").grid(row=0, column=0, sticky="w", **pad)
         self.vault_var = tk.StringVar()
@@ -553,6 +556,28 @@ class App:
         ttk.Label(bottom, textvariable=self.new_status_var, foreground="#555").grid(row=0, column=0, sticky="w", padx=4)
         self.create_button = ttk.Button(bottom, text="Create vault", command=self.do_create, width=14)
         self.create_button.grid(row=0, column=1, sticky="e", padx=4)
+
+    def _build_about_tab(self):
+        f = ttk.Frame(self.notebook, padding=16)
+        self.notebook.add(f, text="  About  ")
+        ttk.Label(f, text=f"{APP_NAME} {APP_VERSION}", font=("Segoe UI", 14, "bold")).grid(row=0, column=0, sticky="w")
+        ttk.Label(f, text="Open a Cryptomator vault as a regular drive letter. One window, a password, a drive.",
+                  wraplength=520, justify="left").grid(row=1, column=0, sticky="w", pady=(2, 12))
+        ttk.Label(f, text=f"Developed by {APP_AUTHOR}, software developer.",
+                  font=("Segoe UI", 10, "bold")).grid(row=2, column=0, sticky="w")
+        ttk.Label(f, justify="left", wraplength=520, foreground="#444",
+                  text="I wanted a vault that opens with just a password and behaves like any other drive, "
+                       "on my own computers and from a portable drive, without a complicated interface. "
+                       "So I built this front-end on top of the official, open-source Cryptomator engine: "
+                       "the encryption and the drive mounting are done by cryptomator-cli, unchanged. "
+                       "This app only provides the simple window, the tray icon, auto-locking and vault creation."
+                  ).grid(row=3, column=0, sticky="w", pady=(4, 12))
+        ttk.Separator(f, orient="horizontal").grid(row=4, column=0, sticky="we", pady=4)
+        ttk.Label(f, justify="left", foreground="#555", wraplength=520,
+                  text="Built on: cryptomator-cli 0.7.1 and cryptofs/cryptolib by Skymatic (Cryptomator), "
+                       "WinFsp by Bill Zissimopoulos.\n"
+                       "License: GPL-3.0. Cryptomator components are GPLv3/AGPLv3.\n"
+                       f"\u00a9 2026 {APP_AUTHOR}").grid(row=5, column=0, sticky="w", pady=(6, 0))
 
     def browse_new_parent(self):
         d = filedialog.askdirectory(title="Where should the new vault folder be created?",
