@@ -1,0 +1,13 @@
+# build output and the downloaded cryptomator-cli (fetched + GPG-verified by tools/get-cli.ps1)
+dist/
+dist-new/
+build/
+cli/
+*.spec
+__pycache__/
+*.pyc
+.venv/
+tools-venv/
+# local test vaults
+testvault*/
+*.log
