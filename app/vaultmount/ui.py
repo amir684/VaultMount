@@ -39,6 +39,60 @@ def open_folder(path):
     subprocess.Popen(["explorer.exe", path])
 
 
+# --------------------------------------------------------------------------- clipboard shortcuts
+# Tk's default <Control-v> etc. only match when the key produces that Latin letter. With a Hebrew
+# (or any non-Latin) keyboard layout the same physical key produces another keysym, so pasting into
+# the recovery-key box silently did nothing. Bind by Windows virtual-key code instead, and add a
+# right-click menu. Class bindings are app-wide, so dialogs get them too.
+_EDIT_CLASSES = ("Text", "Entry", "TEntry", "TCombobox")
+_VK_EVENTS = {86: "<<Paste>>", 67: "<<Copy>>", 88: "<<Cut>>", 65: "<<SelectAll>>"}
+
+
+def _select_all(w):
+    if isinstance(w, tk.Text):
+        w.tag_add("sel", "1.0", "end-1c")
+        w.mark_set("insert", "end-1c")
+    else:
+        w.select_range(0, "end")
+        w.icursor("end")
+    return "break"
+
+
+def _ctrl_key(e):
+    ev = _VK_EVENTS.get(e.keycode)
+    if not ev or (len(e.keysym) == 1 and e.keysym.isascii() and e.keysym.isalpha()):
+        return None    # Latin layout: Tk's own specific binding already handled it
+    if ev == "<<SelectAll>>":
+        return _select_all(e.widget)
+    e.widget.event_generate(ev)
+    return "break"
+
+
+def _context_menu(e):
+    w = e.widget
+    try:
+        w.focus_set()
+    except tk.TclError:
+        return
+    m = tk.Menu(w, tearoff=0)
+    m.add_command(label=tr("Cut"), command=lambda: w.event_generate("<<Cut>>"))
+    m.add_command(label=tr("Copy"), command=lambda: w.event_generate("<<Copy>>"))
+    m.add_command(label=tr("Paste"), command=lambda: w.event_generate("<<Paste>>"))
+    m.add_separator()
+    m.add_command(label=tr("Select all"), command=lambda: _select_all(w))
+    try:
+        m.tk_popup(e.x_root, e.y_root)
+    finally:
+        m.grab_release()
+
+
+def install_edit_shortcuts(root):
+    for cls in _EDIT_CLASSES:
+        root.bind_class(cls, "<Control-KeyPress>", _ctrl_key)
+        root.bind_class(cls, "<Button-3>", _context_menu)
+        root.bind_class(cls, "<Control-a>", lambda e: _select_all(e.widget))
+
+
 # --------------------------------------------------------------------------- small dialogs
 class FormDialog(tk.Toplevel):
     """A modal form. fields: list of (key, label, kind) with kind in 'text' | 'secret' | 'multiline'."""
@@ -142,6 +196,7 @@ class App:
 
         self.root = tk.Tk()
         self.root.title(APP_NAME)
+        install_edit_shortcuts(self.root)
         self.root.resizable(False, False)
         ico = resource_path("vaultmount.ico")
         if ico:

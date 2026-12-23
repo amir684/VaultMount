@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.1 (2026-12-23)
+- Fix: Ctrl+V / Ctrl+C / Ctrl+X / Ctrl+A now work in every text field under a Hebrew (non-Latin) keyboard layout; right-click edit menu added.
+
 ## 1.1.0 (2026-12-23)
 - Code split into a package (`app/vaultmount/`): paths, winapi, mount, vaultformat, recovery, ui, i18n, update, log.
 - New vault: shows a Cryptomator-compatible recovery key (44 words) after creation.

@@ -1,6 +1,6 @@
 [project]
 name = "vaultmount"
-version = "1.1.0"
+version = "1.1.1"
 description = "Open a Cryptomator vault as a regular Windows drive letter: one window, a password, a drive."
 readme = "README.md"
 license = { file = "LICENSE" }

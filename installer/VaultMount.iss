@@ -1,7 +1,7 @@
 ; Inno Setup script (https://jrsoftware.org/isinfo.php). Build the portable folder first (build.ps1),
 ; then compile this with ISCC.exe. Optional: put winfsp-*.msi next to this script to bundle WinFsp.
 #define AppName "VaultMount"
-#define AppVersion "1.1.0"
+#define AppVersion "1.1.1"
 #define AppPublisher "Amir Yahud"
 #define Dist "..\dist\VaultMount"
 
