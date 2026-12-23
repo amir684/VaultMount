@@ -28,6 +28,8 @@ jobs:
       - name: Fetch and GPG-verify cryptomator-cli
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools/get-cli.ps1
       - name: End-to-end test (mount through cryptomator-cli)
+        env:
+          VAULTMOUNT_E2E_SKIP_WEBDAV: "1"   # runner is Windows Server: no WebClient service
         run: python tests/e2e_test.py
       - name: Build portable folder
         run: powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1

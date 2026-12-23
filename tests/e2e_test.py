@@ -38,6 +38,10 @@ try:
         check(True, "wrong password rejected by unlock_masterkey")
 
     modes = ["winfsp", "webdav"] if winfsp_installed() else ["webdav"]
+    # Windows Server (e.g. GitHub's runners) has no WebClient service, so WebDAV mounts cannot work there.
+    if os.environ.get("VAULTMOUNT_E2E_SKIP_WEBDAV") == "1" and "winfsp" in modes:
+        modes.remove("webdav")
+        print("SKIP [webdav] (VAULTMOUNT_E2E_SKIP_WEBDAV=1)")
     for mode, letter in zip(modes, ["T", "W"]):
         m = Mount(cli, mode)
         ok, msg = m.unlock(vault, letter, "wrong-password")
