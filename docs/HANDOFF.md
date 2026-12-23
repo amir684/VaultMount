@@ -86,11 +86,9 @@ recovery keys. No encryption happens in VaultMount at runtime.
 
 ## Repository conventions
 
-- Source of truth: the git repo (`D:\VaultMount-src` on the owner's external drive, mirrored in
-  `C:\Users\r-d\VaultMount-src` for building). The owner asked to do heavy work on `C:` and copy
-  the result to `D:` at the end. The deployed portable copy lives in `D:\VaultMount` next to the
-  owner's real vault `D:\AmirProjects`, which must never be used for tests.
-- The owner explicitly said: do **not** push to GitHub until they decide to. No remote is configured.
+- Source of truth: https://github.com/amir684/VaultMount. Releases are built by GitHub Actions
+  from `v*` tags. Build on an internal disk; removable exFAT drives have dropped out mid-build.
+- Never run tests against a vault that holds real data; the tests create their own.
 - `cli/` and `dist/` are gitignored; `tools/get-cli.ps1` fetches and GPG-verifies the CLI
   (key `5811 7AFA 1F85 B3EE C154 677D 615D 449F E6E6 A235`). Git's `gpg.exe` is MSYS: pass
   `--homedir /c/Users/...` style paths, and do not redirect its stderr in PowerShell 5.1.
@@ -102,7 +100,6 @@ recovery keys. No encryption happens in VaultMount at runtime.
 ## Open items / ideas not done yet
 
 - Code signing certificate (owner's task). Until then SmartScreen warns on other PCs.
-- Set `GITHUB_REPO` in `__init__.py` after publishing; update checks switch on automatically.
 - Cross-check a recovery key against the official desktop app once.
 - Multiple vaults mounted at the same time (currently one `Mount`); mount to a folder instead of
   a drive letter; read-only mode (the CLI has no flag for it today).

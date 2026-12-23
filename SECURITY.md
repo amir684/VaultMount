@@ -44,6 +44,7 @@ limits.
 
 ## Reporting a vulnerability
 
-Please do not open a public issue for security problems. Contact the maintainer privately
-(see the GitHub profile of the repository owner). You will get an acknowledgement within a few
+Please do not open a public issue for security problems. Report them privately through
+[GitHub's private vulnerability reporting](https://github.com/amir684/VaultMount/security/advisories/new)
+(the repository's *Security* tab, *Report a vulnerability*). You will get an acknowledgement within a few
 days. Issues in Cryptomator itself belong to https://github.com/cryptomator/cryptomator/security.

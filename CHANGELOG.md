@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2 (2026-12-23)
+- First public release on GitHub.
+- Update check enabled (GitHub Releases of amir684/VaultMount; can be turned off in About).
+- CI publishes the portable zip to GitHub Releases on every version tag.
+
 ## 1.1.1 (2026-12-23)
 - Fix: Ctrl+V / Ctrl+C / Ctrl+X / Ctrl+A now work in every text field under a Hebrew (non-Latin) keyboard layout; right-click edit menu added.
 
