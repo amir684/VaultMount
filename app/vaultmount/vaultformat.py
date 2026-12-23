@@ -17,6 +17,8 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.keywrap import aes_key_unwrap, aes_key_wrap
 
+from . import recovery
+
 VAULT_VERSION = 999          # masterkey file "version" used since vault format 8
 VAULT_FORMAT = 8
 SCRYPT_N, SCRYPT_R = 32768, 8
@@ -86,26 +88,14 @@ def create_vault(vault_dir, password):
     if os.listdir(vault_dir):
         raise ValueError("The vault folder must be empty.")
 
-    enc_key, mac_key, salt = secrets.token_bytes(32), secrets.token_bytes(32), secrets.token_bytes(8)
-    kek = _scrypt(password, salt)
-    masterkey = {
-        "version": VAULT_VERSION,
-        "scryptSalt": _b64(salt),
-        "scryptCostParam": SCRYPT_N,
-        "scryptBlockSize": SCRYPT_R,
-        "primaryMasterKey": _b64(aes_key_wrap(kek, enc_key)),
-        "hmacMasterKey": _b64(aes_key_wrap(kek, mac_key)),
-        "versionMac": _b64(hmac.new(mac_key, VAULT_VERSION.to_bytes(4, "big"), hashlib.sha256).digest()),
-    }
+    enc_key, mac_key = secrets.token_bytes(32), secrets.token_bytes(32)
+    write_masterkey_file(vault_dir, enc_key, mac_key, password, backup=False)
     header = {"kid": "masterkeyfile:masterkey.cryptomator", "typ": "JWT", "alg": "HS256"}
     payload = {"jti": str(uuid.uuid4()), "format": VAULT_FORMAT, "cipherCombo": "SIV_GCM",
                "shorteningThreshold": 220}
     signing_input = (_b64url(json.dumps(header, separators=(",", ":")).encode()) + "." +
                      _b64url(json.dumps(payload, separators=(",", ":")).encode()))
     signature = hmac.new(enc_key + mac_key, signing_input.encode(), hashlib.sha256).digest()
-
-    with open(os.path.join(vault_dir, "masterkey.cryptomator"), "w", encoding="utf-8") as f:
-        json.dump(masterkey, f, indent=2)
     with open(os.path.join(vault_dir, "vault.cryptomator"), "w", encoding="utf-8") as f:
         f.write(signing_input + "." + _b64url(signature))
 
@@ -136,3 +126,114 @@ def unlock_masterkey(vault_dir, password):
     if not hmac.compare_digest(base64.b64decode(m["versionMac"]), expected):
         raise ValueError("Wrong password.")
     return enc_key, mac_key
+
+
+# ---- key file management
+def masterkey_backup_suffix(data):
+    """Same naming as the official app: masterkey.cryptomator.<first 4 bytes of SHA-256, hex>.bkup"""
+    return "." + hashlib.sha256(data).hexdigest()[:8].upper()
+
+
+def write_masterkey_file(vault_dir, enc_key, mac_key, password, backup=True):
+    """(Re)write masterkey.cryptomator for the given keys and password. The old file is kept as a
+    .bkup copy, like the official app does, so a mistake is never destructive."""
+    if len(password) < MIN_PASSWORD_LEN:
+        raise ValueError(f"The password must be at least {MIN_PASSWORD_LEN} characters long.")
+    path = os.path.join(vault_dir, "masterkey.cryptomator")
+    if backup and os.path.isfile(path):
+        with open(path, "rb") as f:
+            old = f.read()
+        bkup = path + masterkey_backup_suffix(old) + ".bkup"
+        if not os.path.exists(bkup):
+            with open(bkup, "wb") as f:
+                f.write(old)
+    salt = secrets.token_bytes(8)
+    kek = _scrypt(password, salt)
+    masterkey = {
+        "version": VAULT_VERSION,
+        "scryptSalt": _b64(salt),
+        "scryptCostParam": SCRYPT_N,
+        "scryptBlockSize": SCRYPT_R,
+        "primaryMasterKey": _b64(aes_key_wrap(kek, enc_key)),
+        "hmacMasterKey": _b64(aes_key_wrap(kek, mac_key)),
+        "versionMac": _b64(hmac.new(mac_key, VAULT_VERSION.to_bytes(4, "big"), hashlib.sha256).digest()),
+    }
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(masterkey, f, indent=2)
+    os.replace(tmp, path)
+
+
+def change_password(vault_dir, old_password, new_password):
+    enc_key, mac_key = unlock_masterkey(vault_dir, old_password)
+    write_masterkey_file(vault_dir, enc_key, mac_key, new_password)
+
+
+def recovery_key(vault_dir, password):
+    """The vault's Cryptomator-compatible recovery key (44 words). Needs the current password."""
+    enc_key, mac_key = unlock_masterkey(vault_dir, password)
+    return recovery.create_recovery_key(enc_key + mac_key)
+
+
+def _vault_config_parts(vault_dir):
+    with open(os.path.join(vault_dir, "vault.cryptomator"), encoding="utf-8") as f:
+        token = f.read().strip()
+    parts = token.split(".")
+    if len(parts) != 3:
+        raise ValueError("vault.cryptomator is not a valid token.")
+    return parts
+
+
+def _b64url_decode(s):
+    s = s.strip()
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def keys_match_vault(vault_dir, enc_key, mac_key):
+    """True if vault.cryptomator was signed with these keys."""
+    header, payload, sig = _vault_config_parts(vault_dir)
+    expected = hmac.new(enc_key + mac_key, f"{header}.{payload}".encode(), hashlib.sha256).digest()
+    return hmac.compare_digest(_b64url_decode(sig), expected)
+
+
+def reset_password(vault_dir, recovery_key_text, new_password):
+    """Set a new password from the recovery key. Fails if the key does not belong to this vault."""
+    raw = recovery.decode_recovery_key(recovery_key_text)
+    enc_key, mac_key = raw[:32], raw[32:]
+    if os.path.isfile(os.path.join(vault_dir, "vault.cryptomator")) and not keys_match_vault(vault_dir, enc_key, mac_key):
+        raise ValueError("This recovery key does not belong to this vault.")
+    write_masterkey_file(vault_dir, enc_key, mac_key, new_password)
+
+
+def inspect_vault(vault_dir):
+    """('ok'|'hub'|'old_format'|'new_format'|'missing_masterkey'|'not_vault', detail)"""
+    cfg = os.path.join(vault_dir, "vault.cryptomator")
+    mk = os.path.join(vault_dir, "masterkey.cryptomator")
+    if not os.path.isdir(vault_dir):
+        return "not_vault", ""
+    if not os.path.isfile(cfg):
+        if os.path.isfile(mk):
+            try:
+                with open(mk, encoding="utf-8") as f:
+                    version = json.load(f).get("version", 0)
+            except (OSError, ValueError):
+                version = 0
+            return "old_format", str(version)
+        return "not_vault", ""
+    try:
+        header, payload, _ = _vault_config_parts(vault_dir)
+        h = json.loads(_b64url_decode(header))
+        p = json.loads(_b64url_decode(payload))
+    except (OSError, ValueError):
+        return "not_vault", "unreadable vault.cryptomator"
+    kid = str(h.get("kid", ""))
+    if kid.startswith("hub+"):
+        return "hub", kid
+    fmt = int(p.get("format", 0))
+    if fmt < VAULT_FORMAT:
+        return "old_format", str(fmt)
+    if fmt > VAULT_FORMAT:
+        return "new_format", str(fmt)
+    if kid.startswith("masterkeyfile:") and not os.path.isfile(os.path.join(vault_dir, kid.split(":", 1)[1])):
+        return "missing_masterkey", kid.split(":", 1)[1]
+    return "ok", ""
